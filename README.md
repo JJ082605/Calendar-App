@@ -1,188 +1,79 @@
+<div align="center">
+
 # Calendar App
 
-**Live site:** https://joseph1209.app
+**A personal calendar with a React frontend, a Flask API and per-user sign-in.**
 
-A personal calendar application with a React frontend and a Python/Flask backend. Requires a Clerk account to sign in. Events are stored in PostgreSQL (cloud) or a local JSON file (dev).
+![React](https://img.shields.io/badge/React_19-20232A?style=for-the-badge&logo=react&logoColor=61DAFB)
+![Vite](https://img.shields.io/badge/Vite-646CFF?style=for-the-badge&logo=vite&logoColor=white)
+![Python](https://img.shields.io/badge/Python-3776AB?style=for-the-badge&logo=python&logoColor=white)
+![Flask](https://img.shields.io/badge/Flask-000000?style=for-the-badge&logo=flask&logoColor=white)
+![PostgreSQL](https://img.shields.io/badge/PostgreSQL-4169E1?style=for-the-badge&logo=postgresql&logoColor=white)
+![Clerk](https://img.shields.io/badge/Clerk-6C47FF?style=for-the-badge&logo=clerk&logoColor=white)
+![Electron](https://img.shields.io/badge/Electron-47848F?style=for-the-badge&logo=electron&logoColor=white)
 
-## Features
+</div>
 
-- **Four calendar views:** Day, Week, Month, and Year
-- **Event management:** Create, edit, and delete events via a modal form
-- **Color-coded events:** Assign a color to each event
-- **All-day events:** Mark events as all-day or give them a start/end time
-- **Locked events:** Mark an event as "solid" to prevent other events from being created on the same date
-- **Overlap detection:** Warns when a new event's start time conflicts with an existing one
-- **Event search:** Filter events by keyword from the toolbar
-- **Mini calendar sidebar:** Click any date to jump directly to it
-- **Dark mode:** Toggle with the moon/sun icon; preference is saved across sessions
-- **Keyboard shortcuts:** `←` / `→` to navigate, `T` to jump to today
-- **PWA:** Installable on desktop and mobile
-- **Authentication:** Clerk sign-in gates the app; each user's events are stored separately
+---
 
-## Deployment
+This is a calendar app I built to manage my own schedule. It started as a Python command-line tool and grew into a web app: a React + Vite frontend talks to a Flask REST API, users sign in with Clerk, and each user's events are stored separately in PostgreSQL (or in a local JSON file during development). The twist is **locked days**: mark an event as "solid" and nothing else can be booked on that date.
 
-| Layer    | Platform                                        |
-|----------|-------------------------------------------------|
-| Frontend | Vercel — `joseph1209.app`                       |
-| Backend  | Render — `calendar-api-epdq.onrender.com`       |
-| Auth     | Clerk — `clerk.joseph1209.app`                  |
-| Database | Render PostgreSQL                               |
+## ✨ Features
 
-## Tech Stack
+| | |
+|---|---|
+| 🗓️ **Four views** | Day, Week, Month and Year |
+| ✏️ **Event editing** | Create, edit and delete events in a modal form |
+| 🎨 **Colours** | Give each event its own colour |
+| ⏰ **All-day or timed** | Mark an event as all-day or give it a start and end time |
+| 🔒 **Locked days** | A "solid" event blocks any other event on the same date |
+| ⚠️ **Overlap warning** | Warns when a new event starts at the same time as an existing one |
+| 🔍 **Search** | Filter events by keyword from the toolbar |
+| 📅 **Mini calendar** | Click any date in the sidebar to jump to it |
+| 🌙 **Dark mode** | Toggle with the moon/sun icon; the choice is saved in the browser |
+| ⌨️ **Shortcuts** | `←` / `→` to move, `T` to jump to today |
+| 📱 **PWA** | Installable from the browser on desktop and mobile |
+| 👤 **Sign-in** | Clerk authentication; each user sees only their own events |
+| 🖥️ **Desktop build** | Electron wrapper with a tray icon (macOS and Windows build scripts) |
 
-| Layer    | Technology                                              |
-|----------|---------------------------------------------------------|
-| Frontend | React 19, Vite, Clerk, date-fns, Axios, vite-plugin-pwa |
-| Backend  | Python 3, Flask, Flask-CORS, PyJWT                      |
-| Storage  | PostgreSQL (cloud) or `Data/events.json` (local dev)    |
-
-## Project Structure
+## ⚙️ How it works
 
 ```
-.
-├── Data/
-│   └── events.json           # Fallback event storage (local dev only)
-├── Src/
-│   ├── api.py                # Flask REST API
-│   ├── auth.py               # Clerk JWT verification
-│   ├── db.py                 # PostgreSQL backend (used when DATABASE_URL is set)
-│   ├── Event.py              # Event model — CRUD, auto-switches between DB and JSON
-│   ├── System.py             # Business logic — solid/overlap checks
-│   ├── sync.py               # Git pull/push logic for JSON-file sync
-│   └── Main.py               # CLI entry point
-├── frontend/
-│   └── src/
-│       ├── App.jsx           # Root component, state, view switching
-│       ├── api.js            # Axios calls to the Flask API
-│       ├── main.jsx          # ClerkProvider setup
-│       └── components/       # DayView, WeekView, MonthView, YearView, EventModal, …
-├── Tests/
-│   └── test_system_event.py  # Pytest suite
-├── render.yaml               # Render deployment config
-└── requirements.txt
+ React + Vite (frontend/)                Flask API (Src/api.py)
+ ┌──────────────────────┐   /api/*    ┌─────────────────────────┐
+ │ Day/Week/Month/Year  │ ──────────▶ │ auth.py  Clerk JWT check│
+ │ EventModal, Sidebar  │  Bearer JWT │ System.py locked/overlap│
+ │ Clerk <SignIn/>      │ ◀────────── │ Event.py  CRUD          │
+ └──────────────────────┘    JSON     └───────────┬─────────────┘
+                                                  │
+                          DATABASE_URL set? ──────┤
+                                 yes │            │ no
+                                     ▼            ▼
+                        PostgreSQL (db.py)   Data/events.json
 ```
 
-## Getting Started (local dev)
+- **Auth:** `auth.py` verifies the Clerk JWT against `CLERK_JWKS_URL`. If that variable is not set (local dev), every request is treated as the user `"local"`.
+- **Storage:** `Event.py` uses PostgreSQL through `db.py` when `DATABASE_URL` is set. The table is created on first use and rows are keyed by Clerk user ID. Without it, events go to `Data/events.json`, which all requests share.
+- **Rules:** `System.py` checks for a locked event on a date and for start-time overlaps before a new event is saved.
+- **JSON sync:** the toolbar `↓` / `↑` buttons call `sync.py`, which runs `git pull --rebase` or commits and pushes `Data/events.json`. This is a manual way to sync the JSON file through GitHub.
 
-### Prerequisites
+### API
 
-- Python 3.10+
-- Node.js 18+
-- A [Clerk](https://clerk.com) account with an application created
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| GET | `/api/health` | Shows which env vars are set and whether the DB is reachable |
+| GET | `/api/events` | All events for the current user, sorted by date and time |
+| POST | `/api/events` | Create an event (`409` if the date is locked) |
+| PUT | `/api/events/<idx>` | Update an event by its sorted index |
+| DELETE | `/api/events/<idx>` | Delete an event by its sorted index |
+| GET | `/api/check-solid?date=` | Is there a locked event on this date? |
+| GET | `/api/check-overlap?date=&stime=` | Does this start time clash? |
+| POST | `/api/sync/pull` | Pull the latest `events.json` from GitHub |
+| POST | `/api/sync/push` | Commit and push `events.json` to GitHub |
 
-### 1. Install Python dependencies
+The event endpoints need a Clerk JWT in `Authorization: Bearer <token>` when `CLERK_JWKS_URL` is set.
 
-```bash
-pip install -r requirements.txt
-```
-
-### 2. Configure environment variables
-
-**Backend** — create `Src/.env` (or set in your shell):
-
-```
-# Leave unset to skip auth in local dev (all requests treated as user "local")
-CLERK_JWKS_URL=
-
-# Leave unset to use Data/events.json instead of Postgres
-DATABASE_URL=
-```
-
-**Frontend** — create `frontend/.env.local`:
-
-```
-VITE_CLERK_PUBLISHABLE_KEY=pk_test_...   # from Clerk dashboard → API Keys
-VITE_API_URL=                            # leave empty; Vite proxies /api to localhost:5001
-```
-
-### 3. Start the backend
-
-```bash
-python Src/api.py
-```
-
-The API runs on `http://localhost:5001`.
-
-### 4. Start the frontend
-
-```bash
-cd frontend
-npm install
-npm run dev
-```
-
-The dev server runs on `http://localhost:5173` and proxies `/api` calls to port 5001.
-
-> **Auth in dev:** if `CLERK_JWKS_URL` is not set, the backend accepts all requests without a token and assigns them to the `"local"` user. You can skip Clerk setup entirely for local development.
-
-## Deploying
-
-### Backend (Render)
-
-The `render.yaml` defines the service. Set these environment variables in the Render dashboard:
-
-| Variable         | Value                                                         |
-|------------------|---------------------------------------------------------------|
-| `DATABASE_URL`   | Internal URL from your Render PostgreSQL instance             |
-| `CLERK_JWKS_URL` | JWKS endpoint from Clerk dashboard (e.g. `https://clerk.yourdomain.com/.well-known/jwks.json`) |
-| `ALLOWED_ORIGINS`| Your frontend domain (e.g. `https://yourdomain.com`)         |
-
-### Frontend (Vercel)
-
-Set these environment variables in the Vercel dashboard before deploying:
-
-| Variable                    | Value                                       |
-|-----------------------------|---------------------------------------------|
-| `VITE_CLERK_PUBLISHABLE_KEY`| `pk_live_...` from Clerk dashboard          |
-| `VITE_API_URL`              | `https://your-render-service.onrender.com`  |
-
-Set the **Root Directory** to `frontend` and the **Output Directory** to `dist`.
-
-### Clerk custom domain
-
-To use a custom domain with Clerk, add the following DNS records to your domain:
-
-| Name              | Type  | Value                                 |
-|-------------------|-------|---------------------------------------|
-| `accounts`        | CNAME | `accounts.clerk.services`             |
-| `clerk`           | CNAME | `frontend-api.clerk.services`         |
-| `clk._domainkey`  | CNAME | `dkim1.<your-instance>.clerk.services`|
-| `clk2._domainkey` | CNAME | `dkim2.<your-instance>.clerk.services`|
-| `clkmail`         | CNAME | `mail.<your-instance>.clerk.services` |
-
-The exact values are provided in Clerk dashboard → Domains → DNS Records.
-
-## Storage backends
-
-The backend automatically selects a storage layer based on environment variables.
-
-### PostgreSQL (recommended for production)
-
-When `DATABASE_URL` is set, `db.py` stores all events in a Postgres table. Each user's events are isolated by their Clerk user ID. The table is created automatically on first request.
-
-### JSON file (local dev)
-
-Without `DATABASE_URL`, events are stored in `Data/events.json`. All requests share the same file regardless of user. This is suitable for local development only — Render's filesystem is ephemeral and writes will not survive a redeploy.
-
-The toolbar `↓` / `↑` buttons can pull and push this file to a GitHub repository as a manual sync mechanism.
-
-## API Reference
-
-All endpoints require a valid Clerk JWT in the `Authorization: Bearer <token>` header. If `CLERK_JWKS_URL` is not set (dev mode), the header is optional.
-
-| Method | Endpoint                          | Description                              |
-|--------|-----------------------------------|------------------------------------------|
-| GET    | `/api/health`                     | Diagnostic info — env vars, DB status    |
-| GET    | `/api/events`                     | Return all events for the current user   |
-| POST   | `/api/events`                     | Create a new event                       |
-| PUT    | `/api/events/<idx>`               | Update an event by its sorted index      |
-| DELETE | `/api/events/<idx>`               | Delete an event by its sorted index      |
-| GET    | `/api/check-solid?date=`          | Check if a locked event exists on a date |
-| GET    | `/api/check-overlap?date=&stime=` | Check for a time conflict                |
-| POST   | `/api/sync/pull`                  | Pull latest events.json from GitHub      |
-| POST   | `/api/sync/push`                  | Commit and push events.json to GitHub    |
-
-### Event schema
+Event shape:
 
 ```json
 {
@@ -196,10 +87,105 @@ All endpoints require a valid Clerk JWT in the `Authorization: Bearer <token>` h
 }
 ```
 
-`solid: true` locks the date — no other events can be added to it.
+## 🚀 Getting started
 
-## Running Tests
+**Requirements:** Python 3.10+, Node.js 18+. A [Clerk](https://clerk.com) app is only needed if you want sign-in locally.
+
+### 1. Backend
+
+```bash
+pip install -r requirements.txt
+python Src/api.py          # runs on http://localhost:5001
+```
+
+Optional backend settings (in your shell or a `.env` file):
+
+```
+CLERK_JWKS_URL=    # leave empty to skip auth (all requests become user "local")
+DATABASE_URL=      # leave empty to use Data/events.json instead of Postgres
+ALLOWED_ORIGINS=   # comma-separated CORS origins, defaults to *
+```
+
+### 2. Frontend
+
+Create `frontend/.env.local`:
+
+```
+VITE_CLERK_PUBLISHABLE_KEY=pk_test_...   # from the Clerk dashboard → API Keys
+VITE_API_URL=                            # leave empty; Vite proxies /api to localhost:5001
+```
+
+Then:
+
+```bash
+cd frontend
+npm install
+npm run dev                # runs on http://localhost:5173
+```
+
+`start.sh` starts both at once (it expects a Python virtualenv in `venv/`).
+
+### Other scripts (in `frontend/`)
+
+| Command | What it does |
+|---------|--------------|
+| `npm run build` | Production build into `frontend/dist` |
+| `npm run lint` | ESLint |
+| `npm run electron:dev` | Vite + Electron desktop window |
+| `npm run electron:dist:mac` / `electron:dist:win` | Desktop installers (dmg / nsis) |
+| `npm run cap:prepare` | Build and sync for Capacitor (iOS) |
+
+### Tests
 
 ```bash
 pytest Tests/
+```
+
+### Command-line version
+
+The original CLI still works with the JSON file:
+
+```bash
+python Src/Main.py
+```
+
+## ☁️ Deploying
+
+**Backend (Render):** `render.yaml` and `Procfile` run `gunicorn --chdir Src api:app`. Set `DATABASE_URL`, `CLERK_JWKS_URL` and `ALLOWED_ORIGINS` in the Render dashboard. Render's filesystem is not persistent, so use PostgreSQL there, not the JSON file.
+
+**Frontend (Vercel):** set the root directory to `frontend` and the output directory to `dist`, and set `VITE_CLERK_PUBLISHABLE_KEY` and `VITE_API_URL` (your Render backend URL).
+
+## 📁 Project layout
+
+```
+.
+├── Data/
+│   └── events.json           # JSON event store for local dev
+├── Src/
+│   ├── api.py                # Flask REST API
+│   ├── auth.py               # Clerk JWT verification
+│   ├── db.py                 # PostgreSQL storage (used when DATABASE_URL is set)
+│   ├── Event.py              # Event model and CRUD; picks DB or JSON
+│   ├── System.py             # Locked-day and overlap checks
+│   ├── sync.py               # git pull/push for Data/events.json
+│   └── Main.py               # Original command-line interface
+├── Tests/
+│   └── test_system_event.py  # pytest suite
+├── frontend/
+│   ├── electron/             # Electron main + preload scripts
+│   ├── public/               # favicon and icons
+│   ├── src/
+│   │   ├── App.jsx           # Root component: state, toolbar, view switching
+│   │   ├── main.jsx          # ClerkProvider setup
+│   │   ├── api.js            # Axios calls to the Flask API
+│   │   ├── components/       # DayView, WeekView, MonthView, YearView,
+│   │   │                     # EventModal, EventPopover, MiniCalendar, Sidebar
+│   │   └── utils/            # Colour and date helpers
+│   ├── capacitor.config.json # Capacitor (iOS) config
+│   ├── vite.config.js        # Vite, PWA manifest and /api dev proxy
+│   └── package.json
+├── Procfile                  # gunicorn start command
+├── render.yaml               # Render service definition
+├── requirements.txt          # Python dependencies
+└── start.sh                  # Starts API and frontend together
 ```
